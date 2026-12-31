@@ -1,0 +1,26 @@
+name: build-apk
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q easycontrol-clean.zip -d src
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.9.1'
+      - name: build
+        working-directory: src/easycontrol
+        run: |
+          export KS_FILE="$RUNNER_TEMP/r.jks"
+          export KS_PASS=$(openssl rand -hex 16)
+          keytool -genkeypair -keystore "$KS_FILE" -storepass "$KS_PASS" -keypass "$KS_PASS" -alias release -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=local"
+          gradle :app:assembleRelease
+      - uses: actions/upload-artifact@v4
+        with:
+          name: easycontrol-clean
+          path: src/easycontrol/app/build/outputs/apk/release/*.apk
